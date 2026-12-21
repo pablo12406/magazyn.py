@@ -80,4 +80,3 @@ def wydanie(df, nazwa, n):
     # Towar pozostaje w tabeli nawet przy stanie 0.
 
     return wynik
-
