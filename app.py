@@ -1,242 +1,83 @@
-import streamlit as st
+
+import random
 import pandas as pd
 
-from magazyn import generuj_towary, przyjecie, wydanie
 
+def generuj_towary(seed=42):
+    """Generuje 8 przykładowych towarów."""
 
-# --------------------------------
-# KONFIGURACJA APLIKACJI
-# --------------------------------
+    generator = random.Random(seed)
 
-st.set_page_config(
-    page_title="System magazynowy",
-    page_icon="📦",
-    layout="wide"
-)
-
-st.title("📦 SYSTEM ZARZĄDZANIA MAGAZYNEM")
-st.caption("Magazyn części samochodowych")
-st.divider()
-
-
-# --------------------------------
-# INICJALIZACJA DANYCH
-# --------------------------------
-
-# Dane generujemy tylko raz na sesję
-if "towary" not in st.session_state:
-    st.session_state.towary = generuj_towary(seed=42)
-
-
-# Pobranie aktualnych danych
-df = st.session_state.towary
-
-
-# --------------------------------
-# NAJWAŻNIEJSZE INFORMACJE
-# --------------------------------
-
-st.subheader("📊 Podsumowanie magazynu")
-
-kol1, kol2, kol3 = st.columns(3)
-
-liczba_towarow = len(df)
-suma_sztuk = int(df["liczba"].sum())
-niski_stan = int((df["liczba"] <= 5).sum())
-
-kol1.metric(
-    "Rodzaje towarów",
-    liczba_towarow
-)
-
-kol2.metric(
-    "Łączna liczba sztuk",
-    suma_sztuk
-)
-
-kol3.metric(
-    "Niski stan magazynowy",
-    niski_stan
-)
-
-st.divider()
-
-
-# --------------------------------
-# WYKRES STANÓW MAGAZYNOWYCH
-# --------------------------------
-
-st.subheader("📈 Stany magazynowe poszczególnych towarów")
-
-# Sortowanie towarów według liczby sztuk
-wykres = df.sort_values(
-    by="liczba",
-    ascending=False
-).set_index("nazwa")
-
-# Wykres aktualizuje się po każdej operacji
-st.bar_chart(
-    wykres[["liczba"]],
-    horizontal=True,
-    x_label="Nazwa towaru",
-    y_label="Liczba sztuk"
-)
-
-st.caption(
-    "Wykres przedstawia aktualną liczbę sztuk każdego produktu."
-)
-
-st.divider()
-
-
-# --------------------------------
-# OPERACJE MAGAZYNOWE
-# --------------------------------
-
-st.subheader("🔄 Operacje magazynowe")
-
-with st.form("formularz_magazynowy"):
-
-    nazwa = st.text_input(
-        "Towar",
-        placeholder="Np. Filtr oleju"
-    )
-
-    ilosc = st.number_input(
-        "Ilość",
-        min_value=1,
-        value=1,
-        step=1
-    )
-
-    operacja = st.radio(
-        "Rodzaj operacji",
-        ["Przyjęcie", "Wydanie"],
-        horizontal=True
-    )
-
-    zatwierdz = st.form_submit_button(
-        "Zatwierdź operację",
-        use_container_width=True
-    )
-
-    if zatwierdz:
-
-        try:
-            if not nazwa.strip():
-                raise ValueError("Wpisz nazwę towaru.")
-
-            if operacja == "Przyjęcie":
-
-                # Zwiększenie stanu magazynowego
-                st.session_state.towary = przyjecie(
-                    st.session_state.towary,
-                    nazwa,
-                    int(ilosc)
-                )
-
-                st.success(
-                    f"Przyjęto {ilosc} szt. produktu: {nazwa}"
-                )
-
-            else:
-
-                # Zmniejszenie stanu magazynowego
-                st.session_state.towary = wydanie(
-                    st.session_state.towary,
-                    nazwa,
-                    int(ilosc)
-                )
-
-                st.success(
-                    f"Wydano {ilosc} szt. produktu: {nazwa}"
-                )
-
-        except ValueError as blad:
-            st.error(str(blad))
-
-
-# --------------------------------
-# AKTUALIZACJA DANYCH PO OPERACJI
-# --------------------------------
-
-# Pobieramy najnowszy stan magazynu
-# Dzięki temu wykres, tabela i statystyki są aktualne
-
-df = st.session_state.towary
-
-
-# --------------------------------
-# WYSZUKIWANIE TOWARÓW
-# --------------------------------
-
-st.divider()
-
-st.subheader("🔎 Wyszukiwanie towarów")
-
-szukaj = st.text_input(
-    "Wpisz nazwę produktu",
-    placeholder="Np. Akumulator"
-)
-
-if szukaj:
-    wynik = df[
-        df["nazwa"].str.contains(
-            szukaj,
-            case=False,
-            na=False
-        )
+    nazwy = [
+        "Filtr oleju",
+        "Filtr powietrza",
+        "Klocki hamulcowe",
+        "Tarcze hamulcowe",
+        "Świeca zapłonowa",
+        "Pasek rozrządu",
+        "Akumulator",
+        "Olej silnikowy"
     ]
-else:
-    wynik = df
 
+    towary = []
 
-# --------------------------------
-# TABELA MAGAZYNOWA
-# --------------------------------
+    for nazwa in nazwy:
+        towary.append({
+            "nazwa": nazwa,
+            "liczba": generator.randint(5, 50)
+        })
 
-st.subheader("📋 Aktualny stan magazynu")
-
-st.dataframe(
-    wynik,
-    use_container_width=True,
-    hide_index=True
-)
-
-
-# --------------------------------
-# KONTROLA NISKIEGO STANU
-# --------------------------------
-
-st.divider()
-
-st.subheader("⚠️ Kontrola stanów magazynowych")
-
-niski_stan_df = st.session_state.towary[
-    st.session_state.towary["liczba"] <= 5
-]
-
-if not niski_stan_df.empty:
-
-    st.warning(
-        "Uwaga! Niektóre towary mają niski stan magazynowy."
-    )
-
-    st.dataframe(
-        niski_stan_df,
-        use_container_width=True,
-        hide_index=True
-    )
-
-else:
-
-    st.success(
-        "Wszystkie towary mają odpowiedni stan magazynowy."
+    return pd.DataFrame(
+        towary,
+        columns=["nazwa", "liczba"]
     )
 
 
-st.divider()
+def przyjecie(df, nazwa, n):
+    """Zwiększa stan istniejącego towaru."""
 
-st.caption(
-    "System magazynowy – dane przechowywane wyłącznie w pamięci sesji."
-)
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise ValueError("Ilość musi być dodatnią liczbą całkowitą.")
+
+    if not isinstance(nazwa, str) or not nazwa.strip():
+        raise ValueError("Wpisz nazwę towaru.")
+
+    wynik = df.copy()
+    nazwa = nazwa.strip()
+
+    if nazwa not in wynik["nazwa"].values:
+        raise ValueError("Nie ma takiego towaru w magazynie!")
+
+    indeks = wynik.index[wynik["nazwa"] == nazwa][0]
+
+    wynik.at[indeks, "liczba"] += n
+
+    return wynik
+
+
+def wydanie(df, nazwa, n):
+    """Zmniejsza stan istniejącego towaru."""
+
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise ValueError("Ilość musi być dodatnią liczbą całkowitą.")
+
+    if not isinstance(nazwa, str) or not nazwa.strip():
+        raise ValueError("Wpisz nazwę towaru.")
+
+    wynik = df.copy()
+    nazwa = nazwa.strip()
+
+    if nazwa not in wynik["nazwa"].values:
+        raise ValueError("Nie ma takiego towaru w magazynie!")
+
+    indeks = wynik.index[wynik["nazwa"] == nazwa][0]
+
+    if wynik.at[indeks, "liczba"] < n:
+        raise ValueError("Za mało towaru w magazynie!")
+
+    wynik.at[indeks, "liczba"] -= n
+
+    # Towar pozostaje w tabeli nawet przy stanie 0.
+
+    return wynik
+
