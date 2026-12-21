@@ -56,8 +56,7 @@ kol2.metric(
 
 kol3.metric(
     "Niski stan magazynowy",
-    niski_stan,
-    delta=None
+    niski_stan
 )
 
 st.divider()
@@ -75,7 +74,7 @@ wykres = df.sort_values(
     ascending=False
 ).set_index("nazwa")
 
-# Wyświetlenie wykresu słupkowego
+# Wykres aktualizuje się po każdej operacji
 st.bar_chart(
     wykres[["liczba"]],
     horizontal=True,
@@ -84,7 +83,7 @@ st.bar_chart(
 )
 
 st.caption(
-    "Wykres przedstawia aktualną liczbę sztuk każdego produktu w magazynie."
+    "Wykres przedstawia aktualną liczbę sztuk każdego produktu."
 )
 
 st.divider()
@@ -129,6 +128,7 @@ with st.form("formularz_magazynowy"):
 
             if operacja == "Przyjęcie":
 
+                # Zwiększenie stanu magazynowego
                 st.session_state.towary = przyjecie(
                     st.session_state.towary,
                     nazwa,
@@ -141,6 +141,7 @@ with st.form("formularz_magazynowy"):
 
             else:
 
+                # Zmniejszenie stanu magazynowego
                 st.session_state.towary = wydanie(
                     st.session_state.towary,
                     nazwa,
@@ -155,12 +156,21 @@ with st.form("formularz_magazynowy"):
             st.error(str(blad))
 
 
-st.divider()
+# --------------------------------
+# AKTUALIZACJA DANYCH PO OPERACJI
+# --------------------------------
+
+# Pobieramy najnowszy stan magazynu
+# Dzięki temu wykres, tabela i statystyki są aktualne
+
+df = st.session_state.towary
 
 
 # --------------------------------
 # WYSZUKIWANIE TOWARÓW
 # --------------------------------
+
+st.divider()
 
 st.subheader("🔎 Wyszukiwanie towarów")
 
@@ -168,9 +178,6 @@ szukaj = st.text_input(
     "Wpisz nazwę produktu",
     placeholder="Np. Akumulator"
 )
-
-# Pobranie aktualnych danych po operacji
-df = st.session_state.towary
 
 if szukaj:
     wynik = df[
